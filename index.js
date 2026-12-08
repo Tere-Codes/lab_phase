@@ -38,30 +38,40 @@ darkModeBtn.addEventListener('click', () => {
 /* =========================
    FETCH COUNTRIES
 ========================= */
+const API_KEY = 'rc_live_a703dc1c287e4f598bc3ab037cc80a17'; 
 
-async function fetchCountries() {
+async function loadCountries() {
   try {
     const response = await fetch(
-      'https://restcountries.com/v3.1/all?fields=name,flags,population,region,capital,subregion,domain,languages,currencies,demonyms(m/f)'
+      'https://api.restcountries.com/countries/v5?limit=100',
+      {
+        headers: {
+          'Authorization': 'Bearer rc_live_a703dc1c287e4f598bc3ab037cc80a17'
+        }
+      }
     );
+    
 
-    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(`Status: ${response.status}`);
+    }
+    const result = await response.json();
+    const list = Array.isArray(result.data) ? result.data
+       : Object.values(result.data ?? {}).find(Array.isArray);
 
-    allCountries = data.sort((a, b) =>
-      a.name.common.localeCompare(b.name.common)
-    );
+    console.log('first country:', list?.[0]); 
+    
+    if (!list) throw new Error('No country data found in the response.');
+    displayCountries(list);
 
-    displayCountries(allCountries);
   } catch (error) {
-    console.log(error);
-
-    countryListContainer.innerHTML = `
-      <p>Failed to load countries. Please refresh.</p>
-    `;
+    console.error("Failed to load countries:", error.message);
   }
-}
+};
 
-/* =========================
+
+
+/* =========================b
    FETCH PEXELS IMAGES
 ========================= */
 
@@ -73,12 +83,8 @@ async function fetchTravelImages(countryName) {
 
   try {
     const response = await fetch(
-      `https://api.pexels.com/v1/search?query=${countryName} tourism landmarks&per_page=8`,
-      {
-        headers: {
-          Authorization: 'DV5sRdHtf8um10ofdourFU48dXZdIEg5vN0WA2BAtw5pBDQmLdJ3GvbE'
-        }
-      }
+      `https://api.restcountries.com/countries/v5/codes.alpha_2/ca?pretty=1`,
+  { headers: { 'Authorization': 'Bearer rc_live_demo' } }
     );
 
     const data = await response.json();
@@ -105,28 +111,54 @@ function displayCountries(countries) {
 
     countryItem.style.animationDelay = `${index * 0.03}s`;
 
+    const countryName = country.names?.common || 'Unknown Country';
+    const flagUrl = country.flag?.url_png || country.flag?.url_svg || '';
+    const population = country.population ? country.population.toLocaleString() : 'N/A';
+    const region = country.region || 'N/A';
+    const capital = country.capitals?.[0]?.name || 'N/A';
+    const language = Array.isArray(country.languages) && country.languages.length > 0 ? country.languages
+      .map(lang => lang.bcp47 || lang.iso639_1)
+      .filter(Boolean)
+      .join(', ') || 'N/A'
+      : 'N/A';
+    const currency = Array.isArray(country.currencies) && country.currencies.length > 0 ? country.currencies
+        .map(curr => curr.name)
+        .filter(Boolean)
+        .join(', ') || 'N/A'
+      : 'N/A';
+
     countryItem.innerHTML = `
       <img 
-        src="${country.flags?.png || country.flags?.svg}" 
-        alt="${country.name.common} flag"
+        src="${flagUrl}" 
+        alt="${countryName} flag"
       >
 
       <div class="country-quick-info">
-        <h2>${country.name.common}</h2>
+        <h2>${countryName}</h2>
 
         <p>
           <strong>Population:</strong>
-          ${country.population.toLocaleString()}
+          ${population}
         </p>
 
         <p>
           <strong>Region:</strong>
-          ${country.region || 'N/A'}
+          ${region}
         </p>
 
         <p>
           <strong>Capital:</strong>
-          ${country.capital?.[0] || 'N/A'}
+          ${capital}
+        </p>
+
+        <p>
+          <strong>Language:</strong>
+          ${language}
+        </p>
+
+        <p>
+          <strong>Currency:</strong>
+          ${currency}
         </p>
       </div>
     `;
@@ -160,7 +192,7 @@ function updateResults() {
   const filteredCountries = allCountries.filter(
     (country) => {
       const matchesSearch =
-        country.name.common
+        country.names?.common
           .toLowerCase()
           .includes(searchTerm);
 
@@ -210,7 +242,7 @@ async function displayCountryDetail(selectedCountry) {
   `;
 
   const images = await fetchTravelImages(
-    selectedCountry.name.common
+    selectedCountry.names?.common
   );
 
   const travelGallery =
@@ -222,12 +254,12 @@ async function displayCountryDetail(selectedCountry) {
 
           <img
             src="${image.src.large}"
-            alt="${selectedCountry.name.common}"
+            alt="${selectedCountry.names?.common}"
           >
 
           <div class="travel-overlay">
             <p>
-              ${selectedCountry.name.common}
+              ${selectedCountry.names?.common}
             </p>
           </div>
 
@@ -266,7 +298,7 @@ async function displayCountryDetail(selectedCountry) {
       <div class="country-details">
 
         <h1>
-          ${selectedCountry.name.common}
+          ${selectedCountry.names?.common}
         </h1>
 
         <ul>
@@ -331,7 +363,7 @@ async function displayCountryDetail(selectedCountry) {
 
       <h2>
         Explore
-        ${selectedCountry.name.common}
+        ${selectedCountry.names?.common}
       </h2>
 
       <div
@@ -401,4 +433,4 @@ function autoSlideGallery() {
   }, 3000);
 }
 
-fetchCountries();
+loadCountries();
